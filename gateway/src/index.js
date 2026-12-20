@@ -21,6 +21,9 @@ app.use('/api', limiter(300));                      // general API limit
 app.use('/api/auth/login', limiter(10));            // brute-force protection
 app.use('/api/auth/register', limiter(20));
 
+// Internal-only endpoint: services call it directly on the Docker network, never via the gateway
+app.use('/api/audit/events', (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Resource not found' } }));
+
 const targets = {
   auth: process.env.AUTH_URL || 'http://auth:4001',
   users: process.env.USER_URL || 'http://user:4002',

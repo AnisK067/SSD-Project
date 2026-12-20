@@ -1,0 +1,114 @@
+# Only the gateway is exposed. Services + DB live on an internal network.
+name: secure-recruit
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [internal]
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 8443
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./certs:/certs:ro
+      - ./frontend/dist:/app/public:ro
+    depends_on: [auth, user, job, application, resume, audit]
+    networks: [public, internal]
+
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 4001
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=auth
+    depends_on: [db]
+    networks: [internal]
+
+  user:
+    build:
+      context: .
+      dockerfile: services/user/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 4002
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=users
+    depends_on: [db]
+    networks: [internal]
+
+  job:
+    build:
+      context: .
+      dockerfile: services/job/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 4003
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=jobs
+    depends_on: [db]
+    networks: [internal]
+
+  application:
+    build:
+      context: .
+      dockerfile: services/application/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 4004
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=applications
+    depends_on: [db]
+    networks: [internal]
+
+  resume:
+    build:
+      context: .
+      dockerfile: services/resume/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 4005
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=resumes
+    volumes:
+      - resume_data:/app/uploads
+    depends_on: [db]
+    networks: [internal]
+
+  audit:
+    build:
+      context: .
+      dockerfile: services/audit/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 4006
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=audit
+    depends_on: [db]
+    networks: [internal]
+
+networks:
+  public:
+  internal:
+    internal: true   # no direct access from outside / to the internet
+
+volumes:
+  db_data:
+  resume_data:   # uploaded resumes: outside any web root, never served statically

@@ -1,0 +1,98 @@
+rules:
+  - id: no-hardcoded-secret-assignment
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      Possible hard-coded secret, password or key. Store secrets in environment
+      variables (.env) instead. (OWASP A02 / ASVS 6.4)
+    patterns:
+      - pattern-either:
+          - pattern: const $VAR = "..."
+          - pattern: let $VAR = "..."
+          - pattern: $OBJ.$VAR = "..."
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i)(password|passwd|secret|api[_-]?key|private[_-]?key|token)$
+      - pattern-not: const $VAR = ""
+      - pattern-not-regex: process\.env
+
+  - id: express-missing-helmet
+    languages: [javascript]
+    severity: WARNING
+    message: >
+      An Express app was created without importing 'helmet'. Security headers
+      (CSP, X-Frame-Options, HSTS) may be missing. (OWASP A02)
+    patterns:
+      - pattern: express()
+      - pattern-not-inside: |
+          $REQUIRE = require('helmet')
+          ...
+
+  - id: raw-sql-string-concat
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      SQL query built with string concatenation or a template literal instead
+      of a parameterised query. This allows SQL injection. Use $1/$2 placeholders.
+      (OWASP A05, ASVS 5.3.4)
+    patterns:
+      - pattern-either:
+          - pattern: $POOL.query($A + $B, ...)
+          - pattern: $POOL.query(`...${$X}...`, ...)
+      - pattern-not: $POOL.query(`...`)
+
+  - id: dangerously-set-inner-html
+    languages: [generic]
+    severity: ERROR
+    message: >
+      dangerouslySetInnerHTML can render untrusted content and enable stored
+      or reflected XSS. Render as text or sanitise first. (OWASP A03)
+    patterns:
+      - pattern-regex: 'dangerouslySetInnerHTML\s*='
+    paths:
+      include:
+        - "*.jsx"
+        - "*.tsx"
+        - "*.js"
+
+  - id: insecure-cookie-flags
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      Cookie set with a literal options object that has no 'httpOnly: true'.
+      Session cookies need httpOnly, secure and sameSite to resist XSS theft
+      and CSRF. If this uses a shared cookieOptions object instead, ignore
+      this finding and confirm that object sets all three flags. (OWASP A07)
+    patterns:
+      - pattern: $RES.cookie($NAME, $VAL, { ... })
+      - pattern-not: $RES.cookie($NAME, $VAL, { ...$SHARED, ... })
+      - pattern-not-regex: httpOnly\s*:\s*true
+
+  - id: jwt-verify-no-algorithm
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      jwt.verify() called without restricting 'algorithms'. Without this an
+      attacker can try an "alg:none" or key-confusion attack. (OWASP A07)
+    patterns:
+      - pattern: jwt.verify($TOKEN, $SECRET)
+      - pattern-not: 'jwt.verify($TOKEN, $SECRET, {algorithms: [...], ...})'
+
+  - id: disabled-tls-rejection
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      NODE_TLS_REJECT_UNAUTHORIZED disabled in application code. This accepts
+      any TLS certificate and enables man-in-the-middle attacks. Only ever
+      use this from an external test command, never inside the app. (OWASP A02)
+    pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "..."
+
+  - id: eval-or-new-function
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      eval() / new Function() executes a string as code. If any part of that
+      string comes from user input this is remote code execution. (OWASP A03)
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)

@@ -1,0 +1,18 @@
+                  
+                  
+┌────────────────┐
+│ 1 Code Finding │
+└────────────────┘
+                                     
+    /src/services/audit/src/routes.js
+   ❯❯❱ docs.sast.raw-sql-string-concat
+          ❰❰ Blocking ❱❱
+          SQL query built with string concatenation or a template literal instead of a parameterised query.
+          This allows SQL injection. Use $1/$2 placeholders. (OWASP A05, ASVS 5.3.4)                       
+                                                                                                           
+          100┆ const { rows } = await pool.query(
+          101┆   `SELECT id, event_type AS "eventType", actor_id AS "actorId", ip, resource, outcome,
+               details, created_at AS "createdAt"                                                    
+          102┆    FROM audit.audit_logs ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+          103┆    ORDER BY created_at DESC, id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+               params);                                                                                   

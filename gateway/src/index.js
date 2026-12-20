@@ -34,6 +34,7 @@ for (const [name, target] of Object.entries(targets)) {
   app.use(createProxyMiddleware({
     target,
     pathFilter: `/api/${name}`,
+    xfwd: true,                       // pass client IP (X-Forwarded-For) for audit logs
     pathRewrite: { '^/api': '' },     // /api/auth/login -> /auth/login
     on: {
       error: (err, req, res) => {

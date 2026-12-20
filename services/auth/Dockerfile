@@ -1,4 +1,5 @@
-FROM node:20-alpine
+# Debian-slim (glibc) so the native argon2 module uses its prebuilt binary
+FROM node:20-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY services/auth/package*.json ./
